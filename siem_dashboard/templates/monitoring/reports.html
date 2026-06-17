@@ -1,0 +1,373 @@
+{% extends 'monitoring/base.html' %}
+{% load static %}
+
+{% block title %}Security Reports{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<style>
+    .report-card {
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        padding: 20px;
+        margin-bottom: 20px;
+    }
+    .report-form {
+        background: #f8f9fa;
+        padding: 20px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+    }
+    .btn-download {
+        background: #28a745;
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        border-radius: 4px;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-block;
+    }
+    .btn-download:hover {
+        background: #218838;
+        color: white;
+        text-decoration: none;
+    }
+    .filter-group {
+        margin-bottom: 15px;
+    }
+    .filter-group label {
+        font-weight: bold;
+        margin-bottom: 5px;
+        display: block;
+    }
+    .form-control {
+        width: 100%;
+        padding: 8px 12px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 14px;
+    }
+    .row {
+        display: flex;
+        gap: 20px;
+        margin-bottom: 15px;
+    }
+    .col {
+        flex: 1;
+    }
+    .quick-reports {
+        display: flex;
+        gap: 15px;
+        margin-bottom: 30px;
+    }
+    .quick-report-btn {
+        flex: 1;
+        text-align: center;
+        padding: 15px;
+        background: #007bff;
+        color: white;
+        text-decoration: none;
+        border-radius: 8px;
+        transition: background 0.3s;
+    }
+    .quick-report-btn:hover {
+        background: #0056b3;
+        color: white;
+        text-decoration: none;
+    }
+    .report-preview {
+        background: white;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        padding: 20px;
+        margin-top: 20px;
+    }
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 15px;
+        margin: 20px 0;
+    }
+    .stat-card {
+        background: #f8f9fa;
+        padding: 15px;
+        border-radius: 8px;
+        text-align: center;
+        border-left: 4px solid #007bff;
+    }
+    .stat-number {
+        font-size: 24px;
+        font-weight: bold;
+        color: #007bff;
+    }
+    .stat-label {
+        color: #666;
+        font-size: 14px;
+        margin-top: 5px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <h1 class="mb-4">
+                <i class="fas fa-file-alt"></i> Security Reports
+            </h1>
+            
+            <!-- Quick Reports -->
+            <div class="quick-reports">
+                <a href="{% url 'monitoring:summary_report' %}" class="quick-report-btn">
+                    <i class="fas fa-download"></i><br>
+                    <strong>Weekly Summary</strong><br>
+                    <small>Last 7 days overview</small>
+                </a>
+                <a href="{% url 'monitoring:incident_report' %}?start_date={{ last_30_days }}&end_date={{ today }}" class="quick-report-btn">
+                    <i class="fas fa-calendar-alt"></i><br>
+                    <strong>Monthly Report</strong><br>
+                    <small>Last 30 days detailed</small>
+                </a>
+                <a href="#custom-report" class="quick-report-btn" onclick="document.getElementById('custom-report').scrollIntoView()">
+                    <i class="fas fa-cog"></i><br>
+                    <strong>Custom Report</strong><br>
+                    <small>Choose your parameters</small>
+                </a>
+            </div>
+
+            <!-- Custom Report Generator -->
+            <div class="report-card" id="custom-report">
+                <h3><i class="fas fa-chart-line"></i> Custom Incident Report</h3>
+                <p class="text-muted">Generate detailed PDF reports for any time period with custom filters.</p>
+                
+                <form id="reportForm" class="report-form">
+                    <div class="row">
+                        <div class="col">
+                            <div class="filter-group">
+                                <label for="start_date">Start Date</label>
+                                <input type="date" id="start_date" name="start_date" class="form-control" required>
+                            </div>
+                        </div>
+                        <div class="col">
+                            <div class="filter-group">
+                                <label for="end_date">End Date</label>
+                                <input type="date" id="end_date" name="end_date" class="form-control" required>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col">
+                            <div class="filter-group">
+                                <label for="severity">Severity Filter (Optional)</label>
+                                <select id="severity" name="severity" class="form-control">
+                                    <option value="">All Severities</option>
+                                    <option value="low">Low</option>
+                                    <option value="medium">Medium</option>
+                                    <option value="high">High</option>
+                                    <option value="critical">Critical</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col">
+                            <div class="filter-group">
+                                <label for="status">Status Filter (Optional)</label>
+                                <select id="status" name="status" class="form-control">
+                                    <option value="">All Statuses</option>
+                                    <option value="open">Open</option>
+                                    <option value="investigating">Investigating</option>
+                                    <option value="resolved">Resolved</option>
+                                    <option value="false_positive">False Positive</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="text-center">
+                        <button type="button" id="previewBtn" class="btn btn-secondary me-2">
+                            <i class="fas fa-eye"></i> Preview Statistics
+                        </button>
+                        <button type="submit" class="btn-download">
+                            <i class="fas fa-file-pdf"></i> Generate PDF Report
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Report Preview -->
+            <div id="reportPreview" class="report-preview" style="display: none;">
+                <h4><i class="fas fa-chart-bar"></i> Report Preview</h4>
+                <div id="previewStats" class="stats-grid">
+                    <!-- Stats will be loaded here -->
+                </div>
+                <div id="previewContent">
+                    <!-- Preview content will be loaded here -->
+                </div>
+            </div>
+
+            <!-- Report Templates Info -->
+            <div class="report-card">
+                <h3><i class="fas fa-info-circle"></i> Report Contents</h3>
+                <p>Generated PDF reports include:</p>
+                <div class="row">
+                    <div class="col-md-6">
+                        <ul>
+                            <li><strong>Executive Summary</strong> - High-level overview</li>
+                            <li><strong>Incident Statistics</strong> - Severity and status breakdown</li>
+                            <li><strong>Detailed Incident List</strong> - Complete incident details</li>
+                            <li><strong>Threat Analysis</strong> - Attack type categorization</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <ul>
+                            <li><strong>Response Summary</strong> - Action effectiveness</li>
+                            <li><strong>Timeline Analysis</strong> - Incident trends</li>
+                            <li><strong>Recommendations</strong> - Security improvements</li>
+                            <li><strong>Charts & Graphs</strong> - Visual data representation</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize date pickers
+    const today = new Date();
+    const lastWeek = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+    
+    // Set default dates
+    document.getElementById('start_date').value = lastWeek.toISOString().split('T')[0];
+    document.getElementById('end_date').value = today.toISOString().split('T')[0];
+    
+    // Initialize flatpickr for better date picking
+    flatpickr("#start_date", {
+        dateFormat: "Y-m-d",
+        maxDate: "today"
+    });
+    
+    flatpickr("#end_date", {
+        dateFormat: "Y-m-d",
+        maxDate: "today"
+    });
+    
+    // Handle form submission
+    document.getElementById('reportForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(this);
+        const params = new URLSearchParams();
+        
+        for (let [key, value] of formData.entries()) {
+            if (value) {
+                params.append(key, value);
+            }
+        }
+        
+        // Show loading state
+        const submitBtn = this.querySelector('button[type="submit"]');
+        const originalText = submitBtn.innerHTML;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating...';
+        submitBtn.disabled = true;
+        
+        // Generate report
+        const reportUrl = `{% url 'monitoring:incident_report' %}?${params.toString()}`;
+        
+        // Create a temporary link to download the file
+        const link = document.createElement('a');
+        link.href = reportUrl;
+        link.download = `incident_report_${formData.get('start_date')}_${formData.get('end_date')}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        // Reset button after a delay
+        setTimeout(() => {
+            submitBtn.innerHTML = originalText;
+            submitBtn.disabled = false;
+        }, 2000);
+    });
+    
+    // Handle preview button
+    document.getElementById('previewBtn').addEventListener('click', function() {
+        const form = document.getElementById('reportForm');
+        const formData = new FormData(form);
+        
+        // Show loading
+        this.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+        this.disabled = true;
+        
+        // Fetch preview data
+        fetch('/api/incidents/preview/', {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-CSRFToken': getCsrfToken()
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            displayPreview(data);
+            document.getElementById('reportPreview').style.display = 'block';
+        })
+        .catch(error => {
+            console.error('Error fetching preview:', error);
+            alert('Error loading preview data');
+        })
+        .finally(() => {
+            this.innerHTML = '<i class="fas fa-eye"></i> Preview Statistics';
+            this.disabled = false;
+        });
+    });
+    
+    function displayPreview(data) {
+        const statsHtml = `
+            <div class="stat-card">
+                <div class="stat-number">${data.total_incidents || 0}</div>
+                <div class="stat-label">Total Incidents</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">${data.critical_incidents || 0}</div>
+                <div class="stat-label">Critical</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">${data.high_incidents || 0}</div>
+                <div class="stat-label">High Severity</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">${data.resolved_incidents || 0}</div>
+                <div class="stat-label">Resolved</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">${data.resolution_rate || 0}%</div>
+                <div class="stat-label">Resolution Rate</div>
+            </div>
+        `;
+        
+        document.getElementById('previewStats').innerHTML = statsHtml;
+        
+        // Add threat breakdown if available
+        if (data.threat_breakdown) {
+            let threatHtml = '<h5>Top Threat Types:</h5><ul>';
+            for (let [type, count] of Object.entries(data.threat_breakdown).slice(0, 5)) {
+                threatHtml += `<li>${type.replace('_', ' ').toUpperCase()}: ${count}</li>`;
+            }
+            threatHtml += '</ul>';
+            document.getElementById('previewContent').innerHTML = threatHtml;
+        }
+    }
+    
+    function getCsrfToken() {
+        return document.querySelector('[name=csrfmiddlewaretoken]')?.value || 
+               document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    }
+});
+</script>
+{% endblock %}

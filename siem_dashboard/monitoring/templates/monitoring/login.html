@@ -1,0 +1,30 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Login | SIEM Dashboard</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="{% static 'monitoring/login.css' %}">
+</head>
+
+<body>
+    <div class="login-container">
+        <h2>Login</h2>
+        <form method="post" class="login-form">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            <label for="id_username">Username</label>
+            {{ form.username }}
+            <label for="id_password">Password</label>
+            {{ form.password }}
+            <button type="submit">Sign In</button>
+        </form>
+        <div class="login-options">
+            <span>or sign in with</span><br>
+            <button style="background:#fff;color:#333;border:1px solid #e0e0e0;margin:0.5rem 0 0 0;cursor:not-allowed;" disabled>Google</button>
+            <button style="background:#fff;color:#333;border:1px solid #e0e0e0;margin:0.5rem 0 0 0;cursor:not-allowed;" disabled>Facebook</button>
+        </div>
+    </div>
+</body>
+</html>

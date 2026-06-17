@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Logs{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'monitoring/logs.css' %}">
+{% endblock %}
+
+{% block content %}
+<h1>Logs</h1>
+
+<form method="get" style="display: inline-block; margin-right: 10px;">
+    <input type="text" name="query" value="{{ query }}" placeholder="Search logs...">
+    <button type="submit">Search</button>
+</form>
+<button onclick="exportLogs()" style="background-color: #28a745; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer;">
+    <i class="fas fa-download"></i> Export Logs
+</button>
+<div id="logsContainer">
+    <div id="logsList">
+        <div class="loading">
+            <div class="spinner"></div>
+            Loading logs...
+        </div>
+    </div>
+</div>
+
+<!-- Raw Log Modal -->
+<div id="rawLogModal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);">
+    <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background-color: white; padding: 20px; border-radius: 8px; width: 80%; max-width: 800px; max-height: 80%; overflow-y: auto;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <h3>Raw Log JSON</h3>
+            <button onclick="closeRawLog()" style="background: none; border: none; font-size: 20px; cursor: pointer;">&times;</button>
+        </div>
+        <pre id="rawLogContent" style="white-space: pre-wrap; font-size: 0.8rem; color: #333; background-color: #f8f9fa; padding: 10px; border-radius: 4px;"></pre>
+    </div>
+</div>
+
+<script>
+function updateLogs(logs) {
+    const logsList = document.getElementById('logsList');
+    if (logs.length === 0) {
+        logsList.innerHTML = '<div style="text-align: center; color: #7f8c8d; padding: 20px;">No logs found for the selected time range</div>';
+        return;
+    }
+    let html = '';
+    logs.forEach((log, index) => {
+        const timestamp = new Date(log.timestamp).toLocaleString();
+        html += `
+            <div class="log-item">
+                <div>
+                    <span class="log-timestamp">${timestamp}</span>
+                    <span class="log-message">${log.message.substring(0, 100)}${log.message.length > 100 ? '...' : ''}</span>
+                </div>
+                <button class="expand-btn" onclick="toggleLogDetails(${index})">
+                    <i class="fas fa-chevron-down"></i> Show Details
+                </button>
+                <div class="log-details" id="logDetails${index}" style="display:none;">
+                    <strong>Host:</strong> ${log.host}<br>
+                    <strong>Source IP:</strong> ${log.source_ip}<br>
+                    <strong>Log Level:</strong> ${log.log_level}<br>
+                    <strong>User Agent:</strong> ${log.user_agent || 'N/A'}<br>
+                    <strong>Endpoint:</strong> ${log.endpoint || 'N/A'}<br>
+                    <strong>Full Message:</strong><br>
+                    <pre style="white-space: pre-wrap; font-size: 0.8rem;">${log.message}</pre>
+                    <button onclick="showRawLog(${index})" style="margin-top: 8px;">Raw Log</button>
+                </div>
+            </div>
+        `;
+    });
+    logsList.innerHTML = html;
+}
+
+// Popup modal for raw log display
+function showRawLog(index) {
+    const rawLog = JSON.stringify(logsData[index].raw, null, 2);
+    const modal = document.getElementById('rawLogModal');
+    const modalContent = document.getElementById('rawLogContent');
+    modalContent.textContent = rawLog;
+    modal.style.display = 'block';
+}
+
+function closeRawLog() {
+    const modal = document.getElementById('rawLogModal');
+    modal.style.display = 'none';
+}
+
+// Store logs data globally for modal access
+let logsData = [];
+
+function loadLogs() {
+    fetch('/api/logs/?hours=24&size=50')
+        .then(response => response.json())
+        .then(data => {
+            logsData = data.logs;
+            updateLogs(data.logs);
+        })
+        .catch(error => console.error('Error loading logs:', error));
+}
+
+function toggleLogDetails(index) {
+    const details = document.getElementById(`logDetails${index}`);
+    const button = details.previousElementSibling;
+    if (details.style.display === 'none' || details.style.display === '') {
+        details.style.display = 'block';
+        button.innerHTML = '<i class="fas fa-chevron-up"></i> Hide Details';
+    } else {
+        details.style.display = 'none';
+        button.innerHTML = '<i class="fas fa-chevron-down"></i> Show Details';
+    }
+}
+
+function exportLogs() {
+    // Get current search parameters
+    const urlParams = new URLSearchParams(window.location.search);
+    const query = urlParams.get('query') || '';
+    const hours = 24; // Default hours
+    const size = 1000; // Export up to 1000 logs
+
+    // Build export URL with current parameters
+    let exportUrl = `/api/logs/export/?hours=${hours}&size=${size}`;
+    if (query) {
+        exportUrl += `&query=${encodeURIComponent(query)}`;
+    }
+
+    // Create a temporary link to trigger download
+    const link = document.createElement('a');
+    link.href = exportUrl;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+document.addEventListener('DOMContentLoaded', loadLogs);
+</script>
+{% endblock %}

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ report_title }}</title>
+</head>
+<body>
+    <div class="header">
+        <h1>{{ report_title }}</h1>
+        <p>Generated on {{ generated_at|date:"F d, Y \a\t H:i T" }}</p>
+    </div>
+
+    <div class="report-info">
+        <h2>Report Parameters</h2>
+        <p><strong>Period:</strong> {{ start_date|date:"F d, Y" }} to {{ end_date|date:"F d, Y" }}</p>
+        <p><strong>Target Users:</strong> 
+            {% if include_all_users %}
+                All users
+            {% else %}
+                Top-level users (Admin and Analyst roles)
+            {% endif %}
+        </p>
+        <p><strong>Total Alerts:</strong> {{ total_alerts }}</p>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-box">
+            <h3>Alert Severity Distribution</h3>
+            {% for stat in severity_stats %}
+                <div class="severity-item">
+                    <span class="severity-badge severity-{{ stat.severity }}">{{ stat.severity|upper }}</span>
+                    <span>{{ stat.count }} alert{{ stat.count|pluralize }}</span>
+                </div>
+            {% empty %}
+                <p>No alerts found for this period.</p>
+            {% endfor %}
+        </div>
+
+        <div class="stat-box">
+            <h3>Alert Status Distribution</h3>
+            {% for stat in status_stats %}
+                <div class="status-item">
+                    <strong>{{ stat.status|title }}:</strong> {{ stat.count }} alert{{ stat.count|pluralize }}
+                </div>
+            {% empty %}
+                <p>No status data available.</p>
+            {% endfor %}
+        </div>
+
+        <div class="stat-box">
+            <h3>Top Threat Types</h3>
+            {% for threat in threat_types %}
+                <div class="threat-item">
+                    <strong>{{ threat.rule__rule_type|title }}:</strong> {{ threat.count }} alert{{ threat.count|pluralize }}
+                </div>
+            {% empty %}
+                <p>No threat type data available.</p>
+            {% endfor %}
+        </div>
+
+        <div class="stat-box">
+            <h3>Alerts by Assigned User</h3>
+            {% for user in user_stats %}
+                <div class="user-item">
+                    <strong>{{ user.assigned_to__username }}</strong> ({{ user.assigned_to__profile__role|title }}): {{ user.count }} alert{{ user.count|pluralize }}
+                </div>
+            {% empty %}
+                <p>No assigned user data available.</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    {% if alerts %}
+    <div class="page-break">
+        <h2>Recent Alerts (Top 50)</h2>
+        <table class="alerts-table">
+            <thead>
+                <tr>
+                    <th>Date/Time</th>
+                    <th>Title</th>
+                    <th>Severity</th>
+                    <th>Status</th>
+                    <th>Source IP</th>
+                    <th>Assigned To</th>
+                    <th>Rule Type</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for alert in alerts %}
+                <tr>
+                    <td>{{ alert.created_at|date:"M d, Y H:i" }}</td>
+                    <td>{{ alert.title|truncatechars:40 }}</td>
+                    <td>
+                        <span class="severity-badge severity-{{ alert.severity }}">
+                            {{ alert.severity|upper }}
+                        </span>
+                    </td>
+                    <td>{{ alert.status|title }}</td>
+                    <td>{{ alert.source_ip|default:"-" }}</td>
+                    <td>
+                        {% if alert.assigned_to %}
+                            {{ alert.assigned_to.username }}
+                            {% if alert.assigned_to.profile %}
+                                ({{ alert.assigned_to.profile.get_role_display }})
+                            {% endif %}
+                        {% else %}
+                            Unassigned
+                        {% endif %}
+                    </td>
+                    <td>{{ alert.rule.rule_type|title }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    {% if target_users and not include_all_users %}
+    <div class="page-break">
+        <h2>Target Users in Report</h2>
+        <table class="alerts-table">
+            <thead>
+                <tr>
+                    <th>Username</th>
+                    <th>Role</th>
+                    <th>Email</th>
+                    <th>Last Login</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for user in target_users %}
+                <tr>
+                    <td>{{ user.username }}</td>
+                    <td>{{ user.profile.get_role_display }}</td>
+                    <td>{{ user.email|default:"-" }}</td>
+                    <td>{{ user.last_login|date:"M d, Y H:i"|default:"Never" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    <div class="report-footer">
+        <p><em>This report was generated automatically by the SIEM system. For questions or concerns, please contact your system administrator.</em></p>
+    </div>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div style="padding: 20px;">
+  <h1>Edit User: {{ target_user.username }}</h1>
+  <form method="post">
+    {% csrf_token %}
+    <div style="max-width: 500px; display: grid; grid-template-columns: 1fr; gap: 10px;">
+      <label>Email {{ form.email }}</label>
+      <label>Role {{ form.role }}</label>
+      <label>New Password (optional) {{ form.password }}</label>
+    </div>
+    <div style="margin-top: 12px;">
+      <button class="btn btn-primary" type="submit">Save</button>
+      <a class="btn btn-outline" href="{% url 'monitoring:settings' %}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+

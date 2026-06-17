@@ -1,0 +1,175 @@
+{% extends 'base.html' %}
+
+{% block title %}Investigation Dashboard{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <h1 class="mb-4">Investigation Dashboard</h1>
+        </div>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <h5 class="card-title">Open Cases</h5>
+                    <h2>{{ stats.total_open_cases }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-warning text-white">
+                <div class="card-body">
+                    <h5 class="card-title">In Progress</h5>
+                    <h2>{{ stats.cases_in_progress }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <h5 class="card-title">Resolved Today</h5>
+                    <h2>{{ stats.cases_resolved_today }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-info text-white">
+                <div class="card-body">
+                    <h5 class="card-title">Avg Resolution Time</h5>
+                    <h2>{{ stats.average_resolution_time }}h</h2>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Incidents -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Recent Incidents Requiring Investigation</h5>
+                </div>
+                <div class="card-body">
+                    {% if recent_incidents %}
+                        <div class="table-responsive">
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Title</th>
+                                        <th>Threat Type</th>
+                                        <th>Severity</th>
+                                        <th>Status</th>
+                                        <th>Source IP</th>
+                                        <th>Created</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for incident in recent_incidents %}
+                                    <tr>
+                                        <td>{{ incident.id }}</td>
+                                        <td>{{ incident.title }}</td>
+                                        <td>
+                                            <span class="badge badge-secondary">{{ incident.get_threat_type_display }}</span>
+                                        </td>
+                                        <td>
+                                            {% if incident.severity == 'critical' %}
+                                                <span class="badge badge-danger">Critical</span>
+                                            {% elif incident.severity == 'high' %}
+                                                <span class="badge badge-warning">High</span>
+                                            {% elif incident.severity == 'medium' %}
+                                                <span class="badge badge-info">Medium</span>
+                                            {% else %}
+                                                <span class="badge badge-success">Low</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if incident.status == 'open' %}
+                                                <span class="badge badge-primary">Open</span>
+                                            {% elif incident.status == 'in_progress' %}
+                                                <span class="badge badge-warning">In Progress</span>
+                                            {% elif incident.status == 'resolved' %}
+                                                <span class="badge badge-success">Resolved</span>
+                                            {% else %}
+                                                <span class="badge badge-secondary">{{ incident.get_status_display }}</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <code>{{ incident.source_ip }}</code>
+                                        </td>
+                                        <td>{{ incident.created_at|date:"M d, H:i" }}</td>
+                                        <td>
+                                            <div class="btn-group" role="group">
+                                                <a href="{% url 'monitoring:incident_timeline' incident.id %}" 
+                                                   class="btn btn-sm btn-outline-primary">Timeline</a>
+                                                <a href="{% url 'monitoring:case_management' incident.id %}" 
+                                                   class="btn btn-sm btn-outline-info">Case</a>
+                                                <a href="{% url 'monitoring:forensic_collection' incident.id %}" 
+                                                   class="btn btn-sm btn-outline-warning">Forensics</a>
+                                                <a href="{% url 'monitoring:playbook_execution' incident.id %}" 
+                                                   class="btn btn-sm btn-outline-success">Playbook</a>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4">
+                            <p class="text-muted">No incidents requiring investigation at this time.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Quick Actions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <a href="{% url 'monitoring:alerts_view' %}" class="btn btn-primary btn-block">
+                                <i class="fas fa-exclamation-triangle"></i> View All Alerts
+                            </a>
+                        </div>
+                        <div class="col-md-3">
+                            <a href="{% url 'monitoring:blocked_ips' %}" class="btn btn-warning btn-block">
+                                <i class="fas fa-ban"></i> Manage Blocked IPs
+                            </a>
+                        </div>
+                        <div class="col-md-3">
+                            <a href="{% url 'monitoring:logs' %}" class="btn btn-info btn-block">
+                                <i class="fas fa-search"></i> Search Logs
+                            </a>
+                        </div>
+                        <div class="col-md-3">
+                            <a href="{% url 'monitoring:settings' %}" class="btn btn-secondary btn-block">
+                                <i class="fas fa-cog"></i> Settings
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Auto-refresh dashboard every 30 seconds
+setInterval(function() {
+    location.reload();
+}, 30000);
+</script>
+{% endblock %} 

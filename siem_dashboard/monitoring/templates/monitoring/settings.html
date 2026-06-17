@@ -1,0 +1,297 @@
+{% extends 'base.html' %}
+
+{% block extra_css %}
+<style>
+/* Scoped styles for Settings page */
+#settings-page {
+  --bg: #f9fafb;
+  --card: #ffffff;
+  --muted: #f3f4f6;
+  --border: #e5e7eb;
+  --text: #111827;
+  --primary: #3b82f6;
+  --primary-strong: #1d4ed8;
+}
+#settings-page * { box-sizing: border-box; }
+#settings-page h1 { font-size: 24px; margin-bottom: 20px; }
+#settings-page h2 { font-size: 18px; margin: 0 0 12px; }
+#settings-page h3 { font-size: 16px; margin: 16px 0 8px; }
+
+/* Tabs */
+#settings-page .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+#settings-page .tab-button {
+  padding: 10px 15px;
+  background: #e5e7eb;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: bold;
+}
+#settings-page .tab-button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+#settings-page .tab-button:focus { outline: 3px solid rgba(59,130,246,0.35); }
+
+/* Cards */
+#settings-page .card {
+  background: var(--card);
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+/* Lists */
+#settings-page .user-list { list-style: none; padding: 0; margin: 0; }
+#settings-page .user-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: var(--muted);
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+
+/* Buttons */
+#settings-page .btn { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); cursor: pointer; font-weight: bold; }
+#settings-page .btn-outline { background: #fff; }
+#settings-page .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+#settings-page .btn-primary:hover { background: var(--primary-strong); border-color: var(--primary-strong); }
+
+/* Forms */
+#settings-page .form-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+#settings-page .form-group { margin-bottom: 10px; }
+#settings-page .form-group input {
+  padding: 10px;
+  width: 100%;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+}
+
+/* Switch */
+#settings-page .switch { position: relative; display: inline-block; width: 46px; height: 24px; }
+#settings-page .switch input { opacity: 0; width: 0; height: 0; }
+#settings-page .slider { position: absolute; cursor: pointer; inset: 0; background-color: #c7ccd1; transition: .2s; border-radius: 24px; }
+#settings-page .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background: #fff; transition: .2s; border-radius: 50%; }
+#settings-page .switch input:checked + .slider { background-color: var(--primary); }
+#settings-page .switch input:checked + .slider:before { transform: translateX(22px); }
+
+/* Layout helpers */
+#settings-page .row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; }
+#settings-page .muted { color: #6b7280; font-size: 13px; }
+
+/* Test area */
+#settings-page #test-results { white-space: pre-wrap; background: #0b1020; color: #d1fae5; padding: 12px; border-radius: 8px; margin-top: 8px; font-family: ui-monospace, Menlo, Monaco, Consolas, "Liberation Mono", monospace; }
+#settings-page .test-pass { color: #34d399; }
+#settings-page .test-fail { color: #f87171; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="settings-page" style="background: var(--bg); color: var(--text); padding: 20px;">
+  <h1>⚙️ Settings</h1>
+
+  <div class="tabs" role="tablist" aria-label="Settings Tabs">
+    <button id="tab-users" class="tab-button active" role="tab" aria-selected="true" aria-controls="users" onclick="showTab(event, 'users')">User Management</button>
+    <button id="tab-notifications" class="tab-button" role="tab" aria-selected="false" aria-controls="notifications" onclick="showTab(event, 'notifications')">Notification Settings</button>
+  </div>
+
+  <!-- User Management Tab -->
+  <div id="users" class="tab-content" role="tabpanel" aria-labelledby="tab-users">
+    <div class="card">
+      <h2>User Accounts</h2>
+      
+      {% if not current_user_profile %}
+        <div style="background: #fef3c7; border: 1px solid #f59e0b; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+          <strong>⚠️ Setup Required:</strong> You don't have a role assigned yet. Please contact an administrator to set your role (Admin, Analyst, or Read Only).
+        </div>
+      {% endif %}
+      
+      <ul class="user-list" id="userList">
+        {% for u in users %}
+        <li>
+          <span>{{ u.username }} ({{ u.profile.get_role_display|default:'Read Only' }})</span>
+          {% if can_manage_users %}
+          <span>
+            <a class="btn btn-outline" href="{% url 'monitoring:edit_user' u.id %}">Edit</a>
+            <form method="post" action="{% url 'monitoring:delete_user' u.id %}" style="display:inline;" onsubmit="return confirm('Delete user {{ u.username }}?');">
+              {% csrf_token %}
+              <button class="btn btn-outline" type="submit">Delete</button>
+            </form>
+          </span>
+          {% endif %}
+        </li>
+        {% empty %}
+        <li><span>No users found.</span></li>
+        {% endfor %}
+      </ul>
+      
+      {% if can_manage_users %}
+      <div style="border-top: 1px solid var(--border); margin-top: 15px; padding-top: 15px;">
+        <h3>Add New User</h3>
+        <form method="post" action="{% url 'monitoring:create_user' %}">
+          {% csrf_token %}
+          <div class="form-row">
+            <div class="form-group">{{ create_form.username }}</div>
+            <div class="form-group">{{ create_form.email }}</div>
+            <div class="form-group">{{ create_form.password }}</div>
+          </div>
+          <div class="form-row">
+            <div class="form-group" style="grid-column: span 2;">{{ create_form.role }}</div>
+            <div><button class="btn btn-primary" type="submit">Create</button></div>
+          </div>
+        </form>
+        <p class="muted">Roles: Admin, Analyst, Read Only.</p>
+      </div>
+      {% else %}
+      <div style="border-top: 1px solid var(--border); margin-top: 15px; padding-top: 15px;">
+        <p class="muted">User management requires Admin role.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Notification Settings Tab -->
+  <div id="notifications" class="tab-content" role="tabpanel" aria-labelledby="tab-notifications" style="display:none;">
+    <div class="card">
+      <h2>Alert Notifications</h2>
+
+      <div class="row">
+        <span>Email Notifications</span>
+        <label class="switch" aria-label="Toggle email notifications">
+          <input id="toggleEmail" type="checkbox" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="row">
+        <span>Slack Alerts</span>
+        <label class="switch" aria-label="Toggle Slack notifications">
+          <input id="toggleSlack" type="checkbox" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="row">
+        <span>SMS Notifications</span>
+        <label class="switch" aria-label="Toggle SMS notifications">
+          <input id="toggleSms" type="checkbox" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <h3>Email Server</h3>
+      <div class="form-group"><input id="smtpServer" type="text" placeholder="SMTP Server" aria-label="SMTP server" /></div>
+      <div class="form-group"><input id="smtpPort" type="number" placeholder="Port" aria-label="SMTP port" /></div>
+      <div class="form-group"><input id="smtpSender" type="email" placeholder="Sender Email" aria-label="Sender email" /></div>
+      <button id="saveEmailSettings" class="btn btn-primary" type="button">Save Settings</button>
+      <p class="muted">These are demo fields; wire them to your backend to persist.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Inline Test Results</h2>
+    <div id="test-results" aria-live="polite">Running tests…</div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Ensure base auto-refresh does not error on this page
+window.loadDashboardData = window.loadDashboardData || function(){};
+document.addEventListener('DOMContentLoaded', function(){ if (typeof window.stopAutoRefresh === 'function') { try { window.stopAutoRefresh(); } catch(e) {} } });
+
+// Tab logic (explicit event)
+function showTab(e, tab) {
+  document.querySelectorAll('#settings-page .tab-content').forEach(function(c){ c.style.display = 'none'; });
+  var panel = document.getElementById(tab);
+  if (panel) panel.style.display = 'block';
+  document.querySelectorAll('#settings-page .tab-button').forEach(function(b){ b.classList.remove('active'); b.setAttribute('aria-selected','false'); });
+  if (e && e.target) { e.target.classList.add('active'); e.target.setAttribute('aria-selected','true'); }
+}
+
+// Simple demo handlers for add/save
+(function attachHandlers(){
+  var addBtn = document.getElementById('addUserBtn');
+  if (addBtn) {
+    addBtn.addEventListener('click', function(){
+      var name = document.getElementById('newUserName').value.trim();
+      var role = document.getElementById('newUserRole').value.trim();
+      if (!name || !role) { alert('Please enter both name and role.'); return; }
+      var li = document.createElement('li');
+      li.innerHTML = '<span>'+escapeHtml(name)+' ('+escapeHtml(role)+')'+'</span> <button class="btn btn-outline" type="button">Edit</button>';
+      document.getElementById('userList').appendChild(li);
+      document.getElementById('newUserName').value = '';
+      document.getElementById('newUserRole').value = '';
+    });
+  }
+  var saveBtn = document.getElementById('saveEmailSettings');
+  if (saveBtn) {
+    saveBtn.addEventListener('click', function(){
+      alert('Saved (demo): '+ JSON.stringify({
+        emailEnabled: document.getElementById('toggleEmail').checked,
+        slack: document.getElementById('toggleSlack').checked,
+        sms: document.getElementById('toggleSms').checked,
+        smtp: document.getElementById('smtpServer').value,
+        port: document.getElementById('smtpPort').value,
+        sender: document.getElementById('smtpSender').value
+      }, null, 2));
+    });
+  }
+})();
+
+function escapeHtml(str){
+  return str.replace(/[&<>"]/g, function(s){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[s]); });
+}
+
+// Minimal in-page tests
+(function runTests(){
+  var out = document.getElementById('test-results');
+  function log(msg, pass){
+    var p = document.createElement('div');
+    p.textContent = (pass ? '✔ ' : '✘ ') + msg;
+    p.className = pass ? 'test-pass' : 'test-fail';
+    out.appendChild(p);
+  }
+  function assert(name, cond){ log(name, !!cond); if(!cond) failures++; }
+  out.textContent = ''; var failures = 0;
+
+  // Test 1: initial state
+  var usersPanel = document.getElementById('users');
+  var notifPanel = document.getElementById('notifications');
+  var usersBtn = document.getElementById('tab-users');
+  var notifBtn = document.getElementById('tab-notifications');
+
+  assert('Users panel is visible on load', usersPanel && usersPanel.style.display !== 'none');
+  assert('Notifications panel is hidden on load', notifPanel && notifPanel.style.display === 'none');
+  assert('Users tab button has active class on load', usersBtn && usersBtn.classList.contains('active'));
+
+  // Test 2: switch to Notifications via click
+  notifBtn.click();
+  assert('Notifications panel becomes visible after click', notifPanel.style.display !== 'none');
+  assert('Users panel hides after switching', usersPanel.style.display === 'none');
+  assert('Notifications tab button is active after click', notifBtn.classList.contains('active'));
+
+  // Test 3: switch back to Users via click
+  usersBtn.click();
+  assert('Users panel visible again', usersPanel.style.display !== 'none');
+  assert('Notifications panel hidden again', notifPanel.style.display === 'none');
+  assert('Users tab button active again', usersBtn.classList.contains('active'));
+
+  // Test 4: direct function call should not throw and should set Users active
+  try {
+    showTab({ target: usersBtn }, 'users');
+    assert('Direct call to showTab works with explicit event parameter', usersBtn.classList.contains('active') && usersPanel.style.display !== 'none');
+  } catch(e){
+    assert('Direct call to showTab should not throw', false);
+  }
+
+  // Summary line
+  var summary = document.createElement('div');
+  summary.style.marginTop = '8px';
+  summary.innerHTML = failures===0 ? '<strong class="test-pass">All tests passed</strong>' : '<strong class="test-fail">'+failures+' test(s) failed</strong>';
+  out.appendChild(summary);
+})();
+</script>
+{% endblock %}

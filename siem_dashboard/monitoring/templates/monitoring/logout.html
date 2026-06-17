@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% load static %}
+
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'monitoring/logout.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="logout-container">
+    <div class="logout-card">
+        <div class="logout-icon">
+            <i class="fas fa-sign-out-alt"></i>
+        </div>
+        <h2>Sign out</h2>
+        <p>Are you sure you want to log out from DGTLSCAPE SIEM?</p>
+        <form method="post" action="{% url 'monitoring:logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger">Log out</button>
+            <a href="{% url 'monitoring:dashboard' %}" class="btn btn-secondary">Cancel</a>
+        </form>
+    </div>
+</div>
+<script src="{% static 'monitoring/logout.js' %}"></script>
+{% endblock %}
+
+

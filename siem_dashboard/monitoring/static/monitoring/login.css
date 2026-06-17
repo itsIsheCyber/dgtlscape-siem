@@ -1,0 +1,85 @@
+/* ----------------------------------------BELOW IS STYLES FOR THE LOGIN PAGE------------------------------------------------- */
+
+body {
+    background: linear-gradient(120deg, #c9ffc9 0%, #daffda 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Segoe UI', Arial, sans-serif;
+}
+
+.login-container {
+    background: #fff;
+    padding: 2.5rem 2rem;
+    border-radius: 18px;
+    box-shadow: 0 8px 32px rgba(31, 38, 135, 0.2);
+    width: 100%;
+    max-width: 370px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.login-container h2 {
+    margin-bottom: 1.5rem;
+    color: #032208;
+    font-weight: 600;
+}
+
+.login-form {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.login-form label {
+    margin-bottom: 0.3rem;
+    color: #333;
+    font-size: 0.97rem;
+}
+
+.login-form input {
+    padding: 0.7rem;
+    margin-bottom: 1.1rem;
+    background-color: #eeffeb;
+    border: 1px solid #bdffb4;
+    border-radius: 8px;
+    font-size: 1rem;
+    outline: none;
+    transition: border 0.2s;
+}
+
+.login-form input:focus {
+    border: 1.5px solid #60ff4a;
+}
+
+.login-form button {
+    background: #4fff5e;
+    color: #031d04;
+    border: none;
+    padding: 0.8rem;
+    border-radius: 8px;
+    font-size: 1.1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.login-form button:hover {
+    background: #35e844;
+}
+
+.login-options {
+    margin-top: 1.2rem;
+    text-align: center;
+    color: #888;
+    font-size: 0.95rem;
+}
+
+.errorlist {
+    color: #e74c3c;
+    margin-bottom: 1rem;
+    list-style: none;
+    padding: 0;
+}

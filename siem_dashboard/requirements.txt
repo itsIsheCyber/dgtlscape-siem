@@ -1,0 +1,5 @@
+Django>=5.0
+python-decouple
+python-dotenv
+weasyprint>=60.0
+elasticsearch>=8.0.0

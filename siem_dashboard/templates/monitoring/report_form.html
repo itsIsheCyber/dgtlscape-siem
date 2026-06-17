@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generate Alert Report</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #f8f9fa;
+        }
+        .form-container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #333;
+        }
+        input[type="date"], input[type="datetime-local"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .btn {
+            background-color: #007bff;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+        }
+        .btn:hover {
+            background-color: #0056b3;
+        }
+        .btn-secondary {
+            background-color: #6c757d;
+        }
+        .btn-secondary:hover {
+            background-color: #545b62;
+        }
+        .user-list {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            margin-top: 10px;
+        }
+        .user-item {
+            padding: 5px 0;
+            border-bottom: 1px solid #dee2e6;
+        }
+        .user-item:last-child {
+            border-bottom: none;
+        }
+        .role-badge {
+            background-color: #007bff;
+            color: white;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+        .role-admin { background-color: #dc3545; }
+        .role-analyst { background-color: #28a745; }
+    </style>
+</head>
+<body>
+    <div class="form-container">
+        <h1>Generate SIEM Alert Report</h1>
+        <p>Generate a PDF report of threat alerts for top-level users (Admin and Analyst roles) within a specified date range.</p>
+        
+        <form id="reportForm">
+            <div class="form-group">
+                <label for="start_date">Start Date:</label>
+                <input type="date" id="start_date" name="start_date" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="end_date">End Date:</label>
+                <input type="date" id="end_date" name="end_date" required>
+            </div>
+            
+            <div class="form-group">
+                <div class="checkbox-group">
+                    <input type="checkbox" id="include_all_users" name="include_all_users">
+                    <label for="include_all_users">Include all users (not just Admin/Analyst)</label>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <button type="button" class="btn" onclick="generateReport()">Generate PDF Report</button>
+                <button type="button" class="btn btn-secondary" onclick="previewStats()">Preview Statistics</button>
+            </div>
+        </form>
+        
+        <div id="statsPreview" style="display: none; margin-top: 30px;">
+            <h3>Report Preview</h3>
+            <div id="statsContent"></div>
+        </div>
+        
+        <div class="user-list">
+            <h3>Top-Level Users (Default Report Scope)</h3>
+            {% for user in top_level_users %}
+            <div class="user-item">
+                <strong>{{ user.username }}</strong>
+                <span class="role-badge role-{{ user.profile.role }}">{{ user.profile.get_role_display }}</span>
+                {% if user.email %}
+                    - {{ user.email }}
+                {% endif %}
+            </div>
+            {% empty %}
+            <p>No top-level users found.</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <script>
+        // Set default dates (last 30 days)
+        const today = new Date();
+        const thirtyDaysAgo = new Date(today.getTime() - (30 * 24 * 60 * 60 * 1000));
+        
+        document.getElementById('end_date').value = today.toISOString().split('T')[0];
+        document.getElementById('start_date').value = thirtyDaysAgo.toISOString().split('T')[0];
+        
+        function generateReport() {
+            const formData = new FormData(document.getElementById('reportForm'));
+            const data = {
+                start_date: formData.get('start_date') + 'T00:00:00Z',
+                end_date: formData.get('end_date') + 'T23:59:59Z',
+                include_all_users: formData.get('include_all_users') === 'on'
+            };
+            
+            fetch('/monitoring/reports/generate/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify(data)
+            })
+            .then(response => {
+                if (response.ok) {
+                    return response.blob();
+                } else {
+                    throw new Error('Failed to generate report');
+                }
+            })
+            .then(blob => {
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.style.display = 'none';
+                a.href = url;
+                a.download = `siem_alert_report_${data.start_date.split('T')[0]}_${data.end_date.split('T')[0]}.pdf`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+            })
+            .catch(error => {
+                alert('Error generating report: ' + error.message);
+            });
+        }
+        
+        function previewStats() {
+            const formData = new FormData(document.getElementById('reportForm'));
+            const params = new URLSearchParams({
+                start_date: formData.get('start_date') + 'T00:00:00Z',
+                end_date: formData.get('end_date') + 'T23:59:59Z',
+                include_all_users: formData.get('include_all_users') === 'on'
+            });
+            
+            fetch('/monitoring/reports/stats/?' + params)
+            .then(response => response.json())
+            .then(data => {
+                displayStats(data);
+            })
+            .catch(error => {
+                alert('Error fetching statistics: ' + error.message);
+            });
+        }
+        
+        function displayStats(stats) {
+            const preview = document.getElementById('statsPreview');
+            const content = document.getElementById('statsContent');
+            
+            let html = `<p><strong>Total Alerts:</strong> ${stats.total_alerts}</p>`;
+            
+            if (stats.severity_stats.length > 0) {
+                html += '<h4>Severity Distribution:</h4><ul>';
+                stats.severity_stats.forEach(item => {
+                    html += `<li>${item.severity.toUpperCase()}: ${item.count}</li>`;
+                });
+                html += '</ul>';
+            }
+            
+            if (stats.threat_types.length > 0) {
+                html += '<h4>Top Threat Types:</h4><ul>';
+                stats.threat_types.slice(0, 5).forEach(item => {
+                    html += `<li>${item.rule__rule_type}: ${item.count}</li>`;
+                });
+                html += '</ul>';
+            }
+            
+            content.innerHTML = html;
+            preview.style.display = 'block';
+        }
+        
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+    </script>
+</body>
+</html>

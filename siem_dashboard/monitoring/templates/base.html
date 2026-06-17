@@ -1,0 +1,232 @@
+{% load static %}
+
+<!-- templates/base.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIEM Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'monitoring/style.css' %}">
+
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+    <header class="app-header">
+        <button class="sidebar-toggle" id="sidebarToggle">
+            <i class="fas fa-bars"></i> {# Hamburger icon #}
+        </button>
+        {# User menu, notifications, etc. #}
+    </header>
+
+
+    <div class="app-container">
+    <aside class="sidebar" id="appSidebar">
+        <!-- <div class="sidebar-header">
+            <h3>DGTLSCAPE SIEM</h3>
+        </div> -->
+        <nav class="sidebar-nav">
+
+            <div class="sidebar-menu">
+
+            <h3>DGTLSCAPE SIEM</h3><br>
+            <ul>
+                {# Dashboard Link #}
+                <li {% if request.resolver_match.url_name == 'dashboard' %}class="active"{% endif %}>
+                    <a href="{% url 'monitoring:dashboard' %}">
+                        <i class="fas fa-home"></i>Dashboard
+                    </a>
+                </li>
+
+                {# Alerts Link #}
+                <li {% if request.resolver_match.url_name == 'alerts' %}class="active"{% endif %}>
+                    <a href="{% url 'monitoring:alerts' %}">
+                        <i class="fas fa-exclamation-triangle"></i>Alerts
+                    </a>
+                </li>
+
+                
+                {# Logs Link #}
+                <li {% if request.resolver_match.url_name == 'logs' %} class="active"{% endif %}>
+                    <a href="{% url 'monitoring:logs' %}">
+                        <i class="fas fa-box"></i>Logs
+                    </a>
+                </li>
+
+                
+                {# Settings Link #}
+                <li {% if request.resolver_match.url_name == 'settings' %}class="active"{% endif %}>
+                    <a href="{% url 'monitoring:settings' %}">
+                        <i class="fas fa-cog"></i>Settings
+                    </a>
+                </li>
+                
+                {# Logout Link #}
+                <li {% if request.resolver_match.url_name == 'logout' %}class="active"{% endif %}>
+                    <a href="{% url 'monitoring:logout' %}">
+                        <i class="fas fa-sign-out-alt"></i>Logout
+                    </a>
+                </li>
+                
+                <!--
+                {# Reports Link #}
+                <li {% if request.resolver_match.url_name == 'reports' %}class="active"{% endif %}>
+                    <a href="">
+                        <i class="fas fa-chart-line"></i>Reports
+                    </a>
+                </li>
+
+                {# Settings Link #}
+                <li {% if request.resolver_match.url_name == 'settings' %}class="active"{% endif %}>
+                    <a href="">
+                        <i class="fas fa-cog"></i>Settings
+                    </a>
+                </li>
+
+                <hr> {# A separator #}
+
+                {# Logout Link (assuming you have a logout URL) #}
+                <li>
+                    <a href="">
+                        <i class="fas fa-sign-out-alt"></i> Logout
+                    </a>
+                </li> -->
+            </ul> 
+            </div>
+        </nav>
+    </aside>
+
+
+    <div class="dashboard-container">
+        {% block content %}{% endblock %}
+    </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+        <div class="footer-content">
+            <div class="footer-section">
+                <h4><i class="fas fa-shield-alt"></i> DGTLSCAPE SIEM</h4>
+                <p>Advanced Security Information and Event Management</p>
+            </div>
+            <!-- <div class="footer-section">
+                <h5>Quick Links</h5>
+                <ul>
+                    <li><a href="{% url 'monitoring:dashboard' %}">Dashboard</a></li>
+                    <li><a href="{% url 'monitoring:alerts_view' %}">Alerts</a></li>
+                    <li><a href="{% url 'monitoring:logs' %}">Logs</a></li>
+                    <li><a href="{% url 'monitoring:settings' %}">Settings</a></li>
+                </ul>
+            </div> -->
+            <div class="footer-section">
+                <h5>System Status</h5>
+                <div class="status-indicators">
+                    <span class="status-item">
+                        <i class="fas fa-circle status-online"></i> System Online
+                    </span>
+                    <span class="status-item">
+                        <i class="fas fa-shield-alt"></i> Security Active
+                    </span>
+                </div>
+            </div>
+            <div class="footer-section">
+                <h5>Contact</h5>
+                <p><i class="fas fa-envelope"></i> dgtlscape@gmail.com</p>
+                <p><i class="fas fa-phone"></i> +263 77 222 2222</p>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; 2025 DgtlScape SIEM. All rights reserved. | Version 1.0.0</p>
+        </div>
+    </footer>
+
+    <script>
+
+        document.addEventListener('DOMContentLoaded', function() {
+    const sidebarToggle = document.getElementById('sidebarToggle');
+    const appSidebar = document.getElementById('appSidebar');
+    // const appContainer = document.querySelector('.app-container'); // This might not be needed if not toggling a class on appContainer
+
+    if (sidebarToggle && appSidebar) { // Removed appContainer from check if not used
+        // Function to toggle sidebar visibility
+        function toggleSidebar() {
+            appSidebar.classList.toggle('open');
+            // If you added an overlay:
+            const overlay = document.querySelector('.overlay');
+            if (overlay) {
+                overlay.classList.toggle('active');
+                // Disable/enable scroll on body when sidebar is open
+                document.body.classList.toggle('no-scroll');
+            }
+        }
+
+        // Event listener for the toggle button
+        sidebarToggle.addEventListener('click', toggleSidebar);
+
+        // Optional: Close sidebar when clicking outside (if using overlay approach)
+        // Check if an overlay already exists, or create one
+        let overlay = document.querySelector('.overlay');
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.classList.add('overlay');
+            document.body.appendChild(overlay);
+        }
+
+        overlay.addEventListener('click', toggleSidebar); // Close sidebar on overlay click
+
+        // Optional: Close sidebar when a navigation link is clicked (common on mobile)
+        const sidebarLinks = appSidebar.querySelectorAll('.sidebar-nav a');
+        sidebarLinks.forEach(link => {
+            link.addEventListener('click', function() {
+                // Only close if on a smaller screen (or if sidebar is open)
+                // We can check if the sidebar is currently open to decide to close it
+                if (appSidebar.classList.contains('open')) {
+                    toggleSidebar();
+                }
+            });
+        });
+
+    } else {
+        console.error("Sidebar elements not found. Check IDs and classes ('sidebarToggle' and 'appSidebar').");
+    }
+});
+
+
+
+        // Auto-refresh functionality
+        let autoRefreshInterval;
+        
+        function startAutoRefresh() {
+            autoRefreshInterval = setInterval(() => {
+                loadDashboardData();
+            }, 30000); // Refresh every 30 seconds
+        }
+        
+        function stopAutoRefresh() {
+            if (autoRefreshInterval) {
+                clearInterval(autoRefreshInterval);
+            }
+        }
+        
+        // Start auto-refresh on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            loadDashboardData();
+            startAutoRefresh();
+        });
+        
+        // Stop auto-refresh when page is hidden
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                stopAutoRefresh();
+            } else {
+                startAutoRefresh();
+            }
+        });
+    </script>
+
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

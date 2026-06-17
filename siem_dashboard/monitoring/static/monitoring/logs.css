@@ -1,0 +1,12 @@
+#logsContainer {
+    height: 80vh; /* Or 100vh, or calc(100vh - Xpx) if you have a header */
+    overflow-y: auto;
+    border: 1px solid #ddd;
+    background: #fff;
+    margin-top: 20px;
+    padding: 0 10px;
+}
+.log-item {
+    border-bottom: 1px solid #eee;
+    padding: 10px 0;
+}

@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+
+{% block title %}Threat Intelligence - {{ incident.title }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'monitoring:investigation_dashboard' %}">Investigation</a></li>
+            <li class="breadcrumb-item active">Threat Intelligence</li>
+        </ol>
+    </nav>
+    <h1>Threat Intelligence Enrichment</h1>
+    <div class="card mb-4">
+        <div class="card-header">Enrich Incident</div>
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-primary">Enrich with Threat Intelligence</button>
+            </form>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-header">Incident Details</div>
+        <div class="card-body">
+            <p><strong>Title:</strong> {{ incident.title }}</p>
+            <p><strong>Threat Type:</strong> {{ incident.get_threat_type_display }}</p>
+            <p><strong>Severity:</strong> {{ incident.severity|title }}</p>
+            <p><strong>Status:</strong> {{ incident.status|title }}</p>
+            <p><strong>Source IP:</strong> <code>{{ incident.source_ip }}</code></p>
+        </div>
+    </div>
+    {% if enrichment_data %}
+    <div class="card mt-4">
+        <div class="card-header">Enrichment Results</div>
+        <div class="card-body">
+            <pre>{{ enrichment_data|pprint }}</pre>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %} 

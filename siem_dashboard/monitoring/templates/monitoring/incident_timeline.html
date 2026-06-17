@@ -1,0 +1,257 @@
+{% extends 'base.html' %}
+
+{% block title %}Incident Timeline - {{ incident.title }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="{% url 'monitoring:investigation_dashboard' %}">Investigation</a></li>
+                    <li class="breadcrumb-item active">Timeline</li>
+                </ol>
+            </nav>
+            
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1>Incident Timeline</h1>
+                <div>
+                    <a href="{% url 'monitoring:case_management' incident.id %}" class="btn btn-outline-info">
+                        <i class="fas fa-folder"></i> Case Management
+                    </a>
+                    <a href="{% url 'monitoring:forensic_collection' incident.id %}" class="btn btn-outline-warning">
+                        <i class="fas fa-search"></i> Forensics
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Incident Summary -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Incident Summary</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p><strong>Title:</strong> {{ incident.title }}</p>
+                            <p><strong>Threat Type:</strong> 
+                                <span class="badge badge-secondary">{{ incident.get_threat_type_display }}</span>
+                            </p>
+                            <p><strong>Severity:</strong> 
+                                {% if incident.severity == 'critical' %}
+                                    <span class="badge badge-danger">Critical</span>
+                                {% elif incident.severity == 'high' %}
+                                    <span class="badge badge-warning">High</span>
+                                {% elif incident.severity == 'medium' %}
+                                    <span class="badge badge-info">Medium</span>
+                                {% else %}
+                                    <span class="badge badge-success">Low</span>
+                                {% endif %}
+                            </p>
+                        </div>
+                        <div class="col-md-6">
+                            <p><strong>Source IP:</strong> <code>{{ incident.source_ip }}</code></p>
+                            <p><strong>Status:</strong> 
+                                {% if incident.status == 'open' %}
+                                    <span class="badge badge-primary">Open</span>
+                                {% elif incident.status == 'in_progress' %}
+                                    <span class="badge badge-warning">In Progress</span>
+                                {% elif incident.status == 'resolved' %}
+                                    <span class="badge badge-success">Resolved</span>
+                                {% else %}
+                                    <span class="badge badge-secondary">{{ incident.get_status_display }}</span>
+                                {% endif %}
+                            </p>
+                            <p><strong>Created:</strong> {{ incident.created_at|date:"M d, Y H:i:s" }}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Timeline Summary -->
+    {% if timeline_data.summary %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Timeline Summary</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="text-center">
+                                <h4>{{ timeline_data.summary.total_events }}</h4>
+                                <p class="text-muted">Total Events</p>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-center">
+                                <h4>{{ timeline_data.summary.time_span_hours|floatformat:1 }}</h4>
+                                <p class="text-muted">Time Span (hours)</p>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-center">
+                                <h4>{{ timeline_data.summary.event_type_breakdown.log|default:0 }}</h4>
+                                <p class="text-muted">Log Events</p>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-center">
+                                <h4>{{ timeline_data.summary.event_type_breakdown.alert|default:0 }}</h4>
+                                <p class="text-muted">Alert Events</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Timeline Events -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5>Timeline Events</h5>
+                    <div>
+                        <button class="btn btn-sm btn-outline-primary" onclick="refreshTimeline()">
+                            <i class="fas fa-sync"></i> Refresh
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary" onclick="exportTimeline()">
+                            <i class="fas fa-download"></i> Export
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% if timeline_data.events %}
+                        <div class="timeline-container">
+                            {% for event in timeline_data.events %}
+                            <div class="timeline-event">
+                                <div class="timeline-marker 
+                                    {% if event.severity == 'critical' %}bg-danger
+                                    {% elif event.severity == 'high' %}bg-warning
+                                    {% elif event.severity == 'medium' %}bg-info
+                                    {% else %}bg-success{% endif %}">
+                                </div>
+                                <div class="timeline-content">
+                                    <div class="timeline-header">
+                                        <span class="badge badge-secondary">{{ event.type }}</span>
+                                        <span class="badge badge-primary">{{ event.source }}</span>
+                                        <small class="text-muted">{{ event.timestamp|date:"M d, H:i:s" }}</small>
+                                    </div>
+                                    <div class="timeline-body">
+                                        <p>{{ event.description }}</p>
+                                        {% if event.details %}
+                                        <button class="btn btn-sm btn-outline-info" 
+                                                onclick="toggleDetails('{{ forloop.counter }}')">
+                                            View Details
+                                        </button>
+                                        <div id="details-{{ forloop.counter }}" class="mt-2" style="display: none;">
+                                            <pre class="bg-light p-2 rounded"><code>{{ event.details|pprint }}</code></pre>
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4">
+                            <p class="text-muted">No timeline events found for this incident.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.timeline-container {
+    position: relative;
+    padding-left: 30px;
+}
+
+.timeline-container::before {
+    content: '';
+    position: absolute;
+    left: 15px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: #dee2e6;
+}
+
+.timeline-event {
+    position: relative;
+    margin-bottom: 20px;
+}
+
+.timeline-marker {
+    position: absolute;
+    left: -22px;
+    top: 0;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 2px #dee2e6;
+}
+
+.timeline-content {
+    background: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 4px;
+    padding: 15px;
+    margin-left: 10px;
+}
+
+.timeline-header {
+    margin-bottom: 10px;
+}
+
+.timeline-header .badge {
+    margin-right: 5px;
+}
+
+.timeline-body p {
+    margin-bottom: 10px;
+}
+</style>
+
+<script>
+function refreshTimeline() {
+    location.reload();
+}
+
+function exportTimeline() {
+    // Implementation for exporting timeline data
+    alert('Export functionality would be implemented here');
+}
+
+function toggleDetails(id) {
+    const detailsElement = document.getElementById('details-' + id);
+    if (detailsElement.style.display === 'none') {
+        detailsElement.style.display = 'block';
+    } else {
+        detailsElement.style.display = 'none';
+    }
+}
+
+// Auto-refresh timeline every 60 seconds
+setInterval(function() {
+    // Only refresh if user is still on the page
+    if (!document.hidden) {
+        refreshTimeline();
+    }
+}, 60000);
+</script>
+{% endblock %} 

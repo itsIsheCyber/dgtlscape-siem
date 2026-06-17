@@ -1,0 +1,43 @@
+.logout-container {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 60vh;
+}
+.logout-card {
+	background: #ffffff;
+	border-radius: 10px;
+	padding: 2rem 2.5rem;
+	box-shadow: 0 10px 25px rgba(0,0,0,0.06);
+	max-width: 520px;
+	width: 100%;
+	text-align: center;
+}
+.logout-icon {
+	font-size: 2rem;
+	color: #e74c3c;
+	margin-bottom: 0.75rem;
+}
+.logout-card h2 {
+	margin: 0.25rem 0 0.5rem;
+}
+.logout-card p {
+	color: #6b7280;
+	margin-bottom: 1.5rem;
+}
+.btn {
+	display: inline-block;
+	padding: 0.6rem 1.2rem;
+	border-radius: 8px;
+	text-decoration: none;
+	border: none;
+	cursor: pointer;
+	font-weight: 600;
+	margin-right: 0.5rem;
+}
+.btn-danger { background: #e74c3c; color: #fff; }
+.btn-danger:hover { background: #c0392b; }
+.btn-secondary { background: #f3f4f6; color: #111827; }
+.btn-secondary:hover { background: #e5e7eb; }
+
+

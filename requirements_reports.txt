@@ -1,0 +1,8 @@
+# PDF Report Generation Dependencies
+reportlab==4.0.4
+matplotlib==3.7.2
+Pillow>=9.0.0
+
+# Optional: For enhanced chart generation
+plotly==5.15.0
+kaleido==0.2.1

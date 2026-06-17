@@ -1,0 +1,398 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}SIEM Alerts Dashboard{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'monitoring/alerts.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <!-- <div class="header">
+        <h1>🛡️ SIEM Alerts & Timeline Dashboard</h1>
+    </div> -->
+
+    <div class="timeline-section">
+        <div class="timeline-header">
+            <h2 class="timeline-title">Event Timeline</h2>
+            <div class="selected-alert-info" id="selectedAlertInfo">
+                {% if selected_alert %}
+                    Alert #{{ selected_alert.id }}: {{ selected_alert.title }}
+                {% else %}
+                    Select an alert to view timeline
+                {% endif %}
+            </div>
+        </div>
+        <div class="chart-container">
+            <canvas id="timelineChart"></canvas>
+            <div class="no-alert-selected" id="noAlertSelected" {% if selected_alert %}style="display: none;"{% endif %}>
+            </div>
+        </div>
+    </div>
+
+    <div class="alerts-section">
+        <div class="alerts-header">
+            <div class="stats-bar">
+                <div class="stat-item">
+                    <div class="stat-value" id="totalAlerts">{{ stats.total }}</div>
+                    <div class="stat-label">Total Alerts</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value critical {% if stats.critical > 0 %}pulse{% endif %}" id="criticalAlerts">{{ stats.critical }}</div>
+                    <div class="stat-label">Critical</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="highAlerts">{{ stats.high }}</div>
+                    <div class="stat-label">High</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="activeAlerts">{{ stats.active }}</div>
+                    <div class="stat-label">Active</div>
+                </div>
+            </div>
+            
+            <div class="filters-bar">
+                <select class="filter-select" id="severityFilter" onchange="applyFilters()">
+                    <option value="">All Severities</option>
+                    {% for value, label in severity_choices %}
+                        <option value="{{ value }}">{{ label }}</option>
+        {% endfor %}
+                </select>
+                
+                <select class="filter-select" id="statusFilter" onchange="applyFilters()">
+                    <option value="">All Statuses</option>
+                {% for value, label in status_choices %}
+                        <option value="{{ value }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+                
+                <select class="filter-select" id="timeRangeFilter" onchange="applyFilters()">
+                    <option value="1h">Last Hour</option>
+                    <option value="6h">Last 6 Hours</option>
+                    <option value="24h" {% if time_range == '24h' %}selected{% endif %}>Last 24 Hours</option>
+                    <option value="7d">Last 7 Days</option>
+                    <option value="30d">Last 30 Days</option>
+                </select>
+            </div>
+            
+            <h2>Security Alerts</h2>
+        </div>
+        <div class="alerts-container" id="alertsContainer">
+            {% for alert in alerts %}
+                <div class="alert-card {{ alert.severity }} {% if selected_alert and alert.id == selected_alert.id %}selected{% endif %}" 
+                     data-alert-id="{{ alert.id }}"
+                     onclick="selectAlert('{{ alert.id }}')">
+                    <div class="alert-header">
+                        <div class="alert-title">{{ alert.title }}</div>
+                        <div class="severity-badge severity-{{ alert.severity }}">{{ alert.get_severity_display }}</div>
+                    </div>
+                    <div class="alert-meta">
+                        <div><strong>Source IP:</strong> {{ alert.source_ip|default:"N/A" }}</div>
+                        <div><strong>Status:</strong> {{ alert.get_status_display }}</div>
+                        <div><strong>Events:</strong> {{ alert.event_count }}</div>
+                        <div><strong>Created:</strong> {{ alert.created_at|date:"M d, H:i" }}</div>
+                    </div>
+                    <div class="alert-description">{{ alert.description }}</div>
+                    <div class="alert-actions">
+                        <button class="btn btn-primary" onclick="event.stopPropagation(); showTimeline('{{ alert.id }}')">📊 Timeline</button>
+                        <button class="btn btn-secondary" onclick="event.stopPropagation(); updateStatus('{{ alert.id }}')">🔄 Update</button>
+                        {% if alert.source_ip %}
+                            <button class="btn btn-secondary" onclick="event.stopPropagation(); blockIP('{{ alert.source_ip }}')">🚫 Block IP</button>
+                        {% endif %}
+                    </div>
+                </div>
+            {% empty %}
+                <div class="loading">
+                    <p>No alerts found for the selected criteria.</p>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- Status Update Modal -->
+<div id="statusModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000;">
+    <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #1a1f2e; padding: 20px; border-radius: 8px; border: 1px solid #2d3748;">
+        <h3 style="color: #00d4ff; margin-bottom: 15px;">Update Alert Status</h3>
+        <select id="newStatus" class="filter-select" style="width: 200px; margin-bottom: 15px;">
+            {% for value, label in status_choices %}
+                <option value="{{ value }}">{{ label }}</option>
+        {% endfor %}
+        </select>
+        <div>
+            <button class="btn btn-primary" onclick="confirmStatusUpdate()">Update</button>
+            <button class="btn btn-secondary" onclick="closeStatusModal()">Cancel</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+<script>
+    let timelineChart = null;
+    let selectedAlertId = "{% if selected_alert %}{{ selected_alert.id|escapejs }}{% else %}null{% endif %}";
+    let pendingStatusAlertId = null;
+
+    // CSRF token for API calls (safe extraction)
+    const csrfToken = (document.querySelector('[name=csrfmiddlewaretoken]')?.value)
+                   || (document.querySelector('meta[name=csrf-token]')?.getAttribute('content'))
+                   || '';
+
+    function selectAlert(alertId) {
+        // Remove previous selection
+        document.querySelectorAll('.alert-card').forEach(card => {
+            card.classList.remove('selected');
+        });
+
+        // Add selection to clicked alert
+        const alertCard = document.querySelector(`[data-alert-id="${alertId}"]`);
+        if (alertCard) {
+            alertCard.classList.add('selected');
+            selectedAlertId = alertId;
+            showTimeline(alertId);
+        }
+    }
+
+    function showTimeline(alertId) {
+        // Show loading state
+        document.getElementById('selectedAlertInfo').textContent = 'Loading timeline...';
+        
+        // Fetch timeline data
+        fetch(`/api/alerts/${alertId}/timeline/`)
+            .then(response => response.json())
+            .then(data => {
+                updateTimeline(data);
+            })
+            .catch(error => {
+                console.error('Error fetching timeline:', error);
+                document.getElementById('selectedAlertInfo').textContent = 'Error loading timeline';
+            });
+    }
+
+    function updateTimeline(data) {
+        // Update selected alert info
+        const infoElement = document.getElementById('selectedAlertInfo');
+        infoElement.textContent = `Alert #${data.alert_id}: ${data.alert_title}`;
+
+        // Hide no-alert message
+        document.getElementById('noAlertSelected').style.display = 'none';
+
+        // Destroy existing chart
+        if (timelineChart) {
+            timelineChart.destroy();
+        }
+
+        if (!data.timeline || data.timeline.length === 0) {
+            document.getElementById('noAlertSelected').style.display = 'flex';
+            document.getElementById('noAlertSelected').innerHTML = '<div class="icon">📊</div><p>No timeline data available for this alert</p>';
+            return;
+        }
+
+        // Prepare chart data (ensure numeric counts)
+        const labels = data.timeline.map(event => String(event.time));
+        const counts = data.timeline.map(event => Number(event.count) || 0);
+        const backgroundColors = data.timeline.map(event => {
+            switch(event.type) {
+                case 'Login Failed': return 'rgba(229, 62, 62, 0.8)';
+                case 'SQL Pattern': return 'rgba(255, 107, 107, 0.8)';
+                case 'Port Scan': return 'rgba(251, 185, 46, 0.8)';
+                case 'High Traffic': return 'rgba(237, 100, 166, 0.8)';
+                case 'Suspicious UA': return 'rgba(255, 123, 56, 0.8)';
+                case 'Admin Access': return 'rgba(102, 126, 234, 0.8)';
+                case 'XSS Pattern': return 'rgba(255, 159, 67, 0.8)';
+                case 'Access Denied': return 'rgba(255, 99, 132, 0.8)';
+                case 'Error Response': return 'rgba(255, 206, 84, 0.8)';
+                default: return 'rgba(0, 212, 255, 0.8)';
+            }
+        });
+
+        // Create new chart
+        const canvas = document.getElementById('timelineChart');
+        if (!canvas) {
+            console.error('Timeline canvas not found');
+            return;
+        }
+        // Ensure a visible height if CSS fails
+        if (!canvas.style.height) {
+            canvas.style.height = '260px';
+        }
+        const ctx = canvas.getContext('2d');
+        timelineChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Event Count',
+                    data: counts,
+                    backgroundColor: backgroundColors,
+                    borderColor: backgroundColors.map(color => color.replace('0.8', '1')),
+                    borderWidth: 2,
+                    borderRadius: 4,
+                    borderSkipped: false,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        backgroundColor: 'black',
+                        titleColor: '#00d4ff',
+                        bodyColor: '#e4e7eb',
+                        borderColor: '#00d4ff',
+                        borderWidth: 1,
+                        callbacks: {
+                            afterLabel: function(context) {
+                                const eventType = data.timeline[context.dataIndex].type;
+                                const description = data.timeline[context.dataIndex].description;
+                                return [`Event Type: ${eventType}`, description];
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: {
+                            color: 'rgba(77, 85, 106, 0.3)'
+                        },
+                        ticks: {
+                            color: '#a0aec0'
+                        }
+                    },
+                    y: {
+                        grid: {
+                            color: 'rgba(77, 85, 106, 0.3)'
+                        },
+                        ticks: {
+                            color: '#a0aec0'
+                        },
+                        beginAtZero: true
+                    }
+                },
+                animation: {
+                    duration: 1000,
+                    easing: 'easeInOutQuart'
+                }
+            }
+        });
+    }
+
+    function updateStatus(alertId) {
+        pendingStatusAlertId = alertId;
+        document.getElementById('statusModal').style.display = 'block';
+    }
+
+    function confirmStatusUpdate() {
+        const newStatus = document.getElementById('newStatus').value;
+        
+        fetch(`/api/alerts/${pendingStatusAlertId}/update-status/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({ status: newStatus })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert(`Status updated to: ${data.new_status}`);
+                location.reload(); // Refresh to show updated status
+            } else {
+                alert(`Error: ${data.error}`);
+            }
+        })
+        .catch(error => {
+            console.error('Error updating status:', error);
+            alert('Error updating alert status');
+        });
+        
+        closeStatusModal();
+    }
+
+    function closeStatusModal() {
+        document.getElementById('statusModal').style.display = 'none';
+        pendingStatusAlertId = null;
+    }
+
+    function blockIP(ip) {
+        if (confirm(`Block IP address ${ip}?`)) {
+            fetch('/api/block-ip/', {
+        method: 'POST',
+        headers: {
+                    'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken,
+                    'X-Requested-With': 'XMLHttpRequest'
+        },
+                body: JSON.stringify({ ip_address: ip })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+                    alert(`IP ${ip} has been blocked`);
+        } else {
+                    alert(`Error blocking IP: ${data.error}`);
+                }
+            })
+            .catch(error => {
+                console.error('Error blocking IP:', error);
+                alert('Error blocking IP address');
+            });
+        }
+    }
+
+    function applyFilters() {
+        const severity = document.getElementById('severityFilter').value;
+        const status = document.getElementById('statusFilter').value;
+        const timeRange = document.getElementById('timeRangeFilter').value;
+        
+        const params = new URLSearchParams();
+        if (severity) params.append('severity', severity);
+        if (status) params.append('status', status);
+        if (timeRange) params.append('time_range', timeRange);
+        
+        window.location.href = `?${params.toString()}`;
+    }
+
+    // Initialize dashboard
+    document.addEventListener('DOMContentLoaded', function() {
+        const preselectedAlertId = "{{ selected_alert.id|default_if_none:''|escapejs }}";
+        if (preselectedAlertId) {
+            showTimeline(preselectedAlertId);
+        } else {
+            const firstCard = document.querySelector('.alert-card');
+            if (firstCard) {
+                const firstId = firstCard.getAttribute('data-alert-id');
+                if (firstId) {
+                    showTimeline(firstId);
+                }
+            }
+        }
+
+        // Auto-refresh every 30 seconds (but preserve selected alert)
+        setInterval(() => {
+            const currentAlertId = selectedAlertId;
+            location.reload();
+            // After reload, restore the selected alert
+            if (currentAlertId) {
+                setTimeout(() => {
+                    showTimeline(currentAlertId);
+                }, 100);
+            }
+        }, 30000);
+    });
+
+    // Close modal when clicking outside
+    document.getElementById('statusModal').addEventListener('click', function(e) {
+        if (e.target === this) {
+            closeStatusModal();
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+
+{% block title %}Forensic Collection - {{ incident.title }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'monitoring:investigation_dashboard' %}">Investigation</a></li>
+            <li class="breadcrumb-item active">Forensics</li>
+        </ol>
+    </nav>
+    <h1>Forensic Data Collection</h1>
+    <div class="card mb-4">
+        <div class="card-header">Collect Evidence</div>
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label for="collection_type">Evidence Type</label>
+                    <select class="form-control" id="collection_type" name="collection_type">
+                        <option value="network">Network Evidence</option>
+                        <option value="user_activity">User Activity</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="hours">Time Range (hours)</label>
+                    <input type="number" class="form-control" id="hours" name="hours" value="24" min="1" max="168">
+                </div>
+                <div class="form-group">
+                    <label for="user">User (for user activity, optional)</label>
+                    <input type="text" class="form-control" id="user" name="user" placeholder="username">
+                </div>
+                <button type="submit" class="btn btn-primary">Collect Evidence</button>
+            </form>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-header">Incident Details</div>
+        <div class="card-body">
+            <p><strong>Title:</strong> {{ incident.title }}</p>
+            <p><strong>Source IP:</strong> <code>{{ incident.source_ip }}</code></p>
+            <p><strong>Created:</strong> {{ incident.created_at|date:"M d, Y H:i:s" }}</p>
+        </div>
+    </div>
+</div>
+{% endblock %} 
